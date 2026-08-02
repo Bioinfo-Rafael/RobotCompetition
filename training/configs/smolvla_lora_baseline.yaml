@@ -1,0 +1,102 @@
+schema_version: 1
+
+runtime:
+  python: ">=3.12,<3.14"
+  lerobot_version: "0.6.0"
+  lerobot_tag_commit: "30da8e687a6dfc617fcd94afc367ac7071c376ce"
+
+model:
+  repo_id: "lerobot/smolvla_libero_plus"
+  revision: "7bb70aa5bc92b82c9239142775d3a173103567ff"
+  vlm_repo_id: "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"
+  # The notebook did not pin this. The CLI pins the inspected upstream revision
+  # so exported offline assets are reproducible.
+  vlm_revision: "7b375e1b73b11138ff12fe22c8f2822d8fe03467"
+
+dataset:
+  repo_id: "lerobot/libero_plus"
+  revision: "f3f49f426d75030177b18778374005bc12ccd588"
+  video_backend: "torchcodec"
+  use_imagenet_stats: false
+  episodes_per_task: 5
+  selection: "evenly_spaced"
+  fps: 20
+  tasks:
+    - "pick up the black bowl from table center and place it on the plate"
+    - "pick up the black bowl next to the cookie box and place it on the plate"
+    - "pick up the black bowl next to the plate and place it on the plate"
+    - "pick up the black bowl next to the ramekin and place it on the plate"
+    - "pick up the black bowl on the cookie box and place it on the plate"
+    - "pick up the black bowl on the ramekin and place it on the plate"
+    - "pick up the black bowl on the stove and place it on the plate"
+    - "pick up the black bowl on the wooden cabinet and place it on the plate"
+    - "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate"
+    - "pick up the black bowl between the plate and the ramekin and place it on the plate"
+  keys:
+    images:
+      - "observation.images.front"
+      - "observation.images.wrist"
+    state: "observation.state"
+    action: "action"
+    instruction: "task"
+    timestamp: "timestamp"
+    episode_index: "episode_index"
+    frame_index: "frame_index"
+  expected:
+    image_shape_hwc: [256, 256, 3]
+    state_shape: [8]
+    action_shape: [7]
+
+training:
+  steps: 3000
+  batch_size: 1
+  gradient_accumulation_steps: 1
+  num_workers: 0
+  seed: 42
+  log_frequency: 100
+  save_frequency: 3000
+  optimizer:
+    type: "adamw"
+    learning_rate: 0.0003
+    betas: [0.9, 0.95]
+    epsilon: 1.0e-8
+    weight_decay: 1.0e-10
+    gradient_clip_norm: 10.0
+  scheduler:
+    type: "cosine_decay_with_warmup"
+    warmup_steps: 100
+    decay_steps: 3000
+    final_learning_rate: 0.00003
+  mixed_precision: "auto_bf16_else_fp16"
+  freeze_vision_encoder: true
+  train_expert_only: true
+  lora:
+    method: "LORA"
+    rank: 16
+    alpha: 16
+    # Not set by the notebook; this makes the PEFT default explicit.
+    dropout: 0.0
+    target_modules: '(model\.vlm_with_expert\.lm_expert\..*\.(q|v)_proj|model\.(state_proj|action_in_proj|action_out_proj|action_time_mlp_in|action_time_mlp_out))'
+
+policy:
+  action_chunk_length: 50
+  action_steps: 50
+  observation_steps: 1
+  empty_cameras: 0
+
+output:
+  training_dir: "outputs/smolvla_libero_plus_spatial_lora"
+  merged_model_dir: "outputs/smolvla_libero_plus_spatial_lora_merged"
+  dataset_report: "outputs/dataset_report.json"
+  evaluation_dir: "outputs/lerobot_eval"
+
+evaluation:
+  libero_plus_commit: "4976dc3"
+  task: "libero_spatial"
+  task_ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  episodes_per_task: 3
+  seed: 2026
+  image_size: 256
+  camera_name_mapping:
+    agentview_image: "front"
+    robot0_eye_in_hand_image: "wrist"

@@ -1,0 +1,9 @@
+# Python >=3.12 is required by LeRobot v0.6.0.
+lerobot[training,smolvla,peft]==0.6.0
+torch>=2.7,<2.12
+transformers>=5.4,<5.6
+peft>=0.18,<1.0
+accelerate>=1.14,<2.0
+huggingface-hub>=1.0,<2.0
+safetensors>=0.4.3,<1.0
+PyYAML>=6.0,<7.0
