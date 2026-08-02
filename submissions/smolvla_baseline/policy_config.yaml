@@ -1,0 +1,34 @@
+schema_version: 1
+backend: "smolvla"
+
+model:
+  path: "model_weights/exported_model"
+  huggingface_id: null
+  revision: null
+  format: "merged"
+  vlm_assets_path: "model_weights/exported_model/vlm_assets"
+
+runtime:
+  device: "cuda"
+  dtype: "auto"
+  offline: true
+  allow_hub_download: false
+  allow_legacy_lerobot: false
+  expected_lerobot_versions: ["0.6.0", "0.4.4"]
+
+action_queue:
+  chunk_length: 50
+  replan_interval: null
+
+observation_adapter:
+  source_image_shape: [128, 128, 3]
+  target_image_size: [256, 256]
+  flip_images_180: true
+  view_mapping:
+    agentview_image: "observation.images.front"
+    robot0_eye_in_hand_image: "observation.images.wrist"
+  state_model_key: "observation.state"
+  state_layout: "lerobot_v060_libero"
+  expected_state_dim: 8
+  # Change only after inspecting the exported checkpoint and a real dataset sample.
+  state_layout_verified: false

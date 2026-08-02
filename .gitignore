@@ -7,9 +7,12 @@ assets.zip
 
 # Local Python environments and generated setup files
 .venv/
+.venv-*/
 env/
 ENV/
 env.sh
+.env
+.env.*
 
 # Python caches, coverage, and tooling output
 *.pyo
@@ -26,6 +29,9 @@ LIBERO/
 .tmp_assets/
 data/
 datasets/
+hf_cache/
+lerobot_cache/
+.huggingface/
 
 # Model weights and training checkpoints
 model_weights/
@@ -36,12 +42,15 @@ checkpoints/
 *.pth
 *.pt
 *.safetensors
+*.onnx
+*.bin
 
 # Experiment and evaluation output
 evaluation_results/
 outputs/
 runs/
 wandb/
+dist/
 
 # Generated submission archives
 submission*.zip
@@ -52,3 +61,8 @@ my_submission.zip
 .DS_Store
 .idea/
 .vscode/
+
+# Keep only the empty submission model directory marker
+!submissions/smolvla_baseline/model_weights/
+submissions/smolvla_baseline/model_weights/*
+!submissions/smolvla_baseline/model_weights/.gitkeep

@@ -1,0 +1,11 @@
+numpy>=1.26,<2.3
+msgpack>=1.0,<2.0
+fastapi>=0.115,<1.0
+uvicorn>=0.34,<1.0
+PyYAML>=6.0,<7.0
+# Python 3.10 compatibility candidate; v0.6.0 checkpoints remain unverified.
+lerobot[smolvla]==0.4.4
+transformers==4.57.1
+accelerate==1.11.0
+huggingface-hub==0.35.3
+safetensors==0.6.2
