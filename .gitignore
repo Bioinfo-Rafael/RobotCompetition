@@ -4,3 +4,51 @@ results/
 venv/
 LIBERO-plus/
 assets.zip
+
+# Local Python environments and generated setup files
+.venv/
+env/
+ENV/
+env.sh
+
+# Python caches, coverage, and tooling output
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Downloaded simulator sources, assets, and datasets
+LIBERO/
+.tmp_assets/
+data/
+datasets/
+
+# Model weights and training checkpoints
+model_weights/
+models/
+weights/
+checkpoints/
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+
+# Experiment and evaluation output
+evaluation_results/
+outputs/
+runs/
+wandb/
+
+# Generated submission archives
+submission*.zip
+*_submission.zip
+my_submission.zip
+
+# Local OS and editor files
+.DS_Store
+.idea/
+.vscode/
