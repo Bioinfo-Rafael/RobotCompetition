@@ -32,6 +32,7 @@ datasets/
 hf_cache/
 lerobot_cache/
 .huggingface/
+.remote-cache/
 
 # Model weights and training checkpoints
 model_weights/

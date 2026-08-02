@@ -56,6 +56,15 @@ class SmolVLABackend:
                 f"LeRobot {version} does not expose the verified SmolVLA inference API: {exc}"
             ) from exc
 
+        if self.config.device.startswith("cuda") and not torch.cuda.is_available():
+            raise RuntimeError(f"Configured device {self.config.device!r}, but CUDA is unavailable")
+        if (
+            self.config.dtype == "bfloat16"
+            and self.config.device.startswith("cuda")
+            and not torch.cuda.is_bf16_supported()
+        ):
+            raise RuntimeError("bfloat16 was requested, but this CUDA device does not support BF16")
+
         if not hasattr(SmolVLAPolicy, "predict_action_chunk"):
             raise RuntimeError("SmolVLAPolicy.predict_action_chunk is unavailable in this LeRobot build")
         policy_config = PreTrainedConfig.from_pretrained(
@@ -95,6 +104,13 @@ class SmolVLABackend:
                 strict=False,
                 local_files_only=self.config.offline,
             ).eval()
+            if self.config.dtype != "auto":
+                requested_dtype = {
+                    "float32": torch.float32,
+                    "float16": torch.float16,
+                    "bfloat16": torch.bfloat16,
+                }[self.config.dtype]
+                policy = policy.to(dtype=requested_dtype)
             processor_kwargs: dict[str, Any] = {
                 "policy_cfg": policy.config,
                 "pretrained_path": str(model_ref),

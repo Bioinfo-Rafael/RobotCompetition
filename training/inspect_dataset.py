@@ -54,10 +54,19 @@ def inspect(config: dict[str, Any], sample_limit: int) -> dict[str, Any]:
     total = len(dataset)
     scan_count = total if sample_limit == 0 else min(total, sample_limit)
     keys = get(config, "dataset.keys")
-    required = [*keys["images"], keys["state"], keys["action"], keys["instruction"], keys["timestamp"], keys["episode_index"], keys["frame_index"]]
+    required = [
+        *keys["images"],
+        keys["state"],
+        keys["action"],
+        keys["instruction"],
+        keys["timestamp"],
+        keys["episode_index"],
+        keys["frame_index"],
+    ]
     missing = {key: 0 for key in required}
     non_finite = {key: 0 for key in [keys["state"], keys["action"]]}
     image_details: dict[str, dict[str, Any]] = {}
+    index_details: dict[str, dict[str, Any]] = {}
     first_shapes: dict[str, list[int]] = {}
     instruction_types: set[str] = set()
     action_values: list[np.ndarray] = []
@@ -73,10 +82,19 @@ def inspect(config: dict[str, Any], sample_limit: int) -> dict[str, Any]:
             image = to_numpy(sample[image_key])
             details = image_details.setdefault(
                 image_key,
-                {"shape": list(image.shape), "dtype": str(image.dtype), "min": math.inf, "max": -math.inf},
+                {
+                    "shape": list(image.shape),
+                    "dtype": str(image.dtype),
+                    "min": math.inf,
+                    "max": -math.inf,
+                    "non_finite": 0,
+                },
             )
-            details["min"] = min(details["min"], float(np.min(image)))
-            details["max"] = max(details["max"], float(np.max(image)))
+            finite = np.isfinite(image)
+            details["non_finite"] += int(np.size(image) - np.count_nonzero(finite))
+            if finite.any():
+                details["min"] = min(details["min"], float(np.min(image[finite])))
+                details["max"] = max(details["max"], float(np.max(image[finite])))
         if keys["state"] in sample:
             state = to_numpy(sample[keys["state"]])
             first_shapes.setdefault(keys["state"], list(state.shape))
@@ -88,14 +106,38 @@ def inspect(config: dict[str, Any], sample_limit: int) -> dict[str, Any]:
             action_values.append(action.reshape(-1, action.shape[-1]))
         if keys["instruction"] in sample:
             instruction_types.add(type(sample[keys["instruction"]]).__name__)
+        for index_key in (keys["timestamp"], keys["episode_index"], keys["frame_index"]):
+            if index_key not in sample:
+                continue
+            value = to_numpy(sample[index_key])
+            details = index_details.setdefault(
+                index_key,
+                {
+                    "shape": list(value.shape),
+                    "dtype": str(value.dtype),
+                    "min": math.inf,
+                    "max": -math.inf,
+                },
+            )
+            finite = np.isfinite(value)
+            if finite.any():
+                details["min"] = min(details["min"], float(np.min(value[finite])))
+                details["max"] = max(details["max"], float(np.max(value[finite])))
 
     if action_values:
         actions = np.concatenate(action_values, axis=0)
+        finite_by_dimension = [
+            actions[:, index][np.isfinite(actions[:, index])] for index in range(actions.shape[1])
+        ]
+
+        def finite_stat(function: Any) -> list[float | None]:
+            return [float(function(values)) if values.size else None for values in finite_by_dimension]
+
         action_stats = {
-            "min": actions.min(axis=0).tolist(),
-            "max": actions.max(axis=0).tolist(),
-            "mean": actions.mean(axis=0).tolist(),
-            "std": actions.std(axis=0).tolist(),
+            "min": finite_stat(np.min),
+            "max": finite_stat(np.max),
+            "mean": finite_stat(np.mean),
+            "std": finite_stat(np.std),
         }
     else:
         action_stats = None
@@ -112,13 +154,21 @@ def inspect(config: dict[str, Any], sample_limit: int) -> dict[str, Any]:
             except Exception:
                 task_values = []
 
+    for details in [*image_details.values(), *index_details.values()]:
+        if details["min"] == math.inf:
+            details["min"] = None
+        if details["max"] == -math.inf:
+            details["max"] = None
+
     return {
         "dataset": {
             "repo_id": get(config, "dataset.repo_id"),
             "revision": get(config, "dataset.revision"),
             "selected_episode_indices": episodes,
-            "episode_count": len(episodes),
-            "frame_count": total,
+            "selected_episode_count": len(episodes),
+            "selected_frame_count": total,
+            "total_episode_count": int(metadata.total_episodes) if metadata is not None else None,
+            "total_frame_count": int(metadata.total_frames) if metadata is not None else None,
             "scanned_frames": scan_count,
             "tasks": task_values,
         },
@@ -127,9 +177,12 @@ def inspect(config: dict[str, Any], sample_limit: int) -> dict[str, Any]:
             "state": {"key": keys["state"], "shape": first_shapes.get(keys["state"])},
             "action": {"key": action_key, "shape": first_shapes.get(action_key)},
             "instruction": {"key": keys["instruction"], "types": sorted(instruction_types)},
-            "timestamp": keys["timestamp"],
-            "episode_index": keys["episode_index"],
-            "frame_index": keys["frame_index"],
+            "timestamp": {"key": keys["timestamp"], **index_details.get(keys["timestamp"], {})},
+            "episode_index": {
+                "key": keys["episode_index"],
+                **index_details.get(keys["episode_index"], {}),
+            },
+            "frame_index": {"key": keys["frame_index"], **index_details.get(keys["frame_index"], {})},
             "action_chunk_shape": first_shapes.get(action_key),
         },
         "action_statistics": action_stats,

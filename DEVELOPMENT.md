@@ -144,3 +144,45 @@ python -m pipeline \
 ```
 
 GPU学習環境は使用するモデルの公式手順に従って別途構築し、競技評価環境の依存関係を不用意に上書きしないこと。本評価の前に、提出zipを作成して `validate_submission.py` を実行する。
+
+## SmolVLA LoRAベースラインのローカル実装（2026-08-02）
+
+`feat/smolvla-baseline` ブランチで、配布Notebookの条件をYAMLとCLIへ移植した。ローカルではモデル、VLM重み、学習datasetをダウンロードしておらず、LoRA学習や実SmolVLA推論も実行していない。
+
+追加した主な実行経路:
+
+```bash
+python training/train_smolvla_lora.py \
+  --config training/configs/smolvla_lora_baseline.yaml \
+  --dry-run
+
+python training/inspect_dataset.py \
+  --config training/configs/smolvla_lora_baseline.yaml \
+  --dry-run
+
+python scripts/build_submission.py \
+  --source submissions/smolvla_baseline \
+  --dry-run
+```
+
+ホストPythonにはPyYAMLを追加せず、既存の `parc2026` Dockerイメージへ現在のリポジトリを `/repo` としてmountし、`/workspace/venv` を再利用した。これにより既存のグローバルPython環境と評価イメージを変更していない。
+
+確認結果:
+
+- 新規SmolVLA単体テスト: `19 passed`。既存テストを含む全体: `69 passed, 1 skipped`
+- training dry run: 正常終了。Python 3.10.12、CPU PyTorch 2.11.0、CUDAなし、LeRobotなしを非互換として正しく報告し、downloadなし
+- dataset dry run: front/wrist、state `(8,)`、action chunk `(50,7)` の想定schemaを検証し、downloadなし
+- submission builder dry run: source構造、除外対象、symlink検査に成功し、zip作成なし
+- mock提出zip: 一時ディレクトリ内に約31 KBのzipを生成。モデル重みを含まず、終了時にコンテナとともに破棄
+- `validate_submission.py`: 静的・動的ともに `PASS (errors=0, warnings=0)`。`/health`、`/reset`、`/act`、float32 `(7,)`、有限値、決定性を確認。mock `/act` はmean、maxとも0.01秒未満
+- Track 1統合スモーク: 先頭1タスク、1エピソード、最大1ステップが完走し、結果JSONを一時領域へ保存。mock方策の成功率0%は想定内
+
+互換性上の重要な制約:
+
+- Notebook/LeRobot v0.6.0はPython 3.12以上を要求するため、現在の競技Python 3.10へ直接導入できない。
+- Python 3.10対応候補のLeRobot v0.4.4は、v0.6.0 merged checkpointのロード、processor互換性、数値一致を実モデルで未確認。
+- clean cacheかつ外部networkなしで起動するには、merged weightとnormalizerに加え、固定revisionのSmolVLM config/tokenizer/processor資産が必要。
+- NVIDIA L4 24GBのVRAMと10秒以内のchunk推論は期待できるが、exact checkpointによる実測は未実施。
+- 実backendはこれらを確認するまで `state_layout_verified: false` と `allow_legacy_lerobot: false` で停止し、mockやrandom policyへfallbackしない。
+
+詳細は `docs/SMOLVLA_BASELINE_DESIGN.md`、`docs/SMOLVLA_COMPATIBILITY.md`、`REMOTE_TRAINING.md` に記録した。リモート計算機へのSSH、clone、dataset取得、学習実行は行っていない。

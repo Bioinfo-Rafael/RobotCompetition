@@ -83,12 +83,14 @@ def build_command(
     *,
     steps: int,
     batch_size: int,
+    save_frequency: int,
+    output_dir: Path | None = None,
 ) -> list[str]:
     training = get(config, "training")
     optimizer = get(config, "training.optimizer")
     scheduler = get(config, "training.scheduler")
     lora = get(config, "training.lora")
-    output_dir = resolve_project_path(get(config, "output.training_dir"))
+    output_dir = output_dir or resolve_project_path(get(config, "output.training_dir"))
     return [
         "lerobot-train",
         f"--policy.path={model_path}",
@@ -119,7 +121,7 @@ def build_command(
         "--eval_steps=0",
         f"--seed={training['seed']}",
         "--save_checkpoint=true",
-        f"--save_freq={steps}",
+        f"--save_freq={save_frequency}",
         "--save_checkpoint_to_hub=false",
         f"--log_freq={training['log_frequency']}",
         "--wandb.enable=false",
@@ -136,6 +138,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-steps", type=int)
     parser.add_argument("--max-episodes", type=int)
     parser.add_argument("--batch-size", type=int)
+    parser.add_argument("--output-dir", help="Override output.training_dir (useful for smoke runs)")
+    parser.add_argument("--save-frequency", type=int, help="Checkpoint frequency; default preserves the notebook")
     return parser.parse_args()
 
 
@@ -147,9 +151,20 @@ def main() -> int:
         print(f"Configuration error: {exc}", file=sys.stderr)
         return 2
 
-    steps = args.max_steps or get(config, "training.steps")
-    batch_size = args.batch_size or get(config, "training.batch_size")
-    if steps <= 0 or batch_size <= 0 or (args.max_episodes is not None and args.max_episodes <= 0):
+    steps = args.max_steps if args.max_steps is not None else get(config, "training.steps")
+    batch_size = args.batch_size if args.batch_size is not None else get(config, "training.batch_size")
+    save_frequency = (
+        args.save_frequency
+        if args.save_frequency is not None
+        else min(get(config, "training.save_frequency"), steps)
+    )
+    output_dir = resolve_project_path(args.output_dir or get(config, "output.training_dir"))
+    if (
+        steps <= 0
+        or batch_size <= 0
+        or save_frequency <= 0
+        or (args.max_episodes is not None and args.max_episodes <= 0)
+    ):
         print("Override values must be positive", file=sys.stderr)
         return 2
 
@@ -160,6 +175,8 @@ def main() -> int:
         "<EPISODE_INDICES_FROM_METADATA>",
         steps=steps,
         batch_size=batch_size,
+        save_frequency=save_frequency,
+        output_dir=output_dir,
     )
     summary = {
         "mode": "dry-run" if args.dry_run else "train",
@@ -176,9 +193,15 @@ def main() -> int:
             "steps": steps,
             "batch_size": batch_size,
             "gradient_accumulation_steps": 1,
+            "save_frequency": save_frequency,
             "mixed_precision": get(config, "training.mixed_precision"),
             "action_chunk_length": get(config, "policy.action_chunk_length"),
-            "output_dir": str(resolve_project_path(get(config, "output.training_dir"))),
+            "output_dir": str(output_dir),
+        },
+        "planned_outputs": {
+            "checkpoint": str(output_dir / "checkpoints" / f"{steps:06d}" / "pretrained_model"),
+            "training_state": str(output_dir / "checkpoints" / f"{steps:06d}" / "training_state"),
+            "merged_model": str(resolve_project_path(get(config, "output.merged_model_dir"))),
         },
         "compatibility": report,
         "planned_command": pretty_command(placeholder_command),
@@ -209,8 +232,9 @@ def main() -> int:
         "[" + ",".join(str(value) for value in episodes) + "]",
         steps=steps,
         batch_size=batch_size,
+        save_frequency=save_frequency,
+        output_dir=output_dir,
     )
-    output_dir = resolve_project_path(get(config, "output.training_dir"))
     if output_dir.exists() and any(output_dir.iterdir()):
         print(f"Refusing to overwrite non-empty output directory: {output_dir}", file=sys.stderr)
         return 2

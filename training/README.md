@@ -31,10 +31,13 @@ python training/inspect_dataset.py \
 
 python training/train_smolvla_lora.py \
   --config training/configs/smolvla_lora_baseline.yaml \
-  --max-steps 2 --max-episodes 1 --batch-size 1
+  --max-steps 2 --max-episodes 1 --batch-size 1 \
+  --output-dir outputs/smolvla_smoke
 ```
 
-Run the full baseline by removing the three smoke-test overrides. Exporting a
+Run the full baseline by removing the smoke-test overrides. For recoverable
+remote runs, `--save-frequency 500` may be added; the Notebook-equivalent
+default remains one final checkpoint at step 3,000. Exporting a
 checkpoint requires both the final adapter directory and the exact pinned base
 model snapshot:
 

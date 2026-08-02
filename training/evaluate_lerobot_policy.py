@@ -51,7 +51,7 @@ def main() -> int:
 
     model_path = resolve_project_path(args.model_path or get(config, "output.merged_model_dir"))
     output_dir = resolve_project_path(args.output or get(config, "output.evaluation_dir"))
-    episodes = args.episodes or get(config, "evaluation.episodes_per_task")
+    episodes = args.episodes if args.episodes is not None else get(config, "evaluation.episodes_per_task")
     if episodes <= 0:
         print("--episodes must be positive", file=sys.stderr)
         return 2
