@@ -143,3 +143,107 @@ python validate_submission.py my_submission.zip --static   # 静的検査のみ�
 | [examples/](examples/) | 学習の参考例（SmolVLA の LoRA 追加学習ノートブック）。提出には必須ではない |
 | [tests/](tests/) | ハーネスの単体テスト |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | setup.sh が取得する第三者製ソフトのライセンス表記 |
+
+
+
+作業は完了しました。GitHubの `main` へpush済みで、リモート計算機上のclone直前で停止しています。
+
+## 実行結果
+
+- ローカル配置先: `/Users/cls-lab/Git/RobotCompetition`
+- 元リポジトリのGit履歴: 維持済み
+- Dockerイメージ `parc2026`: 構築成功
+- GitHub認証: `Bioinfo-Rafael` で確認済み
+- push先: [Bioinfo-Rafael/RobotCompetition](https://github.com/Bioinfo-Rafael/RobotCompetition)
+- default branch: `main`
+- commit SHA: `151277cacf54530aa9efceebd6171792137163e7`
+- ローカル・リモートSHA: 一致確認済み
+- 作業ツリー: clean
+
+## 主要コマンド
+
+```bash
+git clone https://github.com/matsuolab/PARC2026_pre RobotCompetition
+cd RobotCompetition
+git remote rename origin upstream
+git remote add origin https://github.com/Bioinfo-Rafael/RobotCompetition.git
+
+docker build -t parc2026 .
+docker run --rm parc2026 pytest -q
+docker run --rm parc2026 \
+  python validate_submission.py submission_template/ --static
+
+git add .gitignore DEVELOPMENT.md
+git commit -m "Document local development workflow"
+gh auth status
+git push -u origin main
+git ls-remote origin refs/heads/main
+```
+
+提出zipの動的検証と、ポリシーサーバーを使用した1タスク・1ステップの評価パイプラインもDocker内で実行しました。
+
+## ローカル環境
+
+- macOS 26.5、Darwin 25.5.0
+- Apple M4 / arm64
+- ホストPython: 3.14.5、3.13.13
+- Docker 29.4.3 / Docker Desktop 4.74.0
+- Docker engine: Linux arm64、10 CPU、約8.3 GBメモリ
+- コンテナ: Python 3.10.12、PyTorch 2.11.0+cpu、MuJoCo 3.7.0、robosuite 1.4.0
+- イメージサイズ: 約8.19 GB
+
+## 成功した確認
+
+- DockerfileによるUbuntu 22.04評価環境の構築
+- `setup.sh` によるLIBERO/LIBERO-plus、競技アセット、Python環境の構築
+- テスト: `50 passed, 1 skipped`
+- 静的validator: `PASS (errors=0, warnings=0)`
+- 作成した一時提出zipの動的validator: `PASS`
+- ランダムポリシーサーバー起動
+- `/health`、`/reset`、`/act` の正常応答
+- `/act` が有効な7次元 `float32` actionを返すこと
+- T1先頭タスクの環境初期化、1ステップ評価、結果JSON生成
+- 元リポジトリ履歴がHEADのancestorとして維持されていること
+- GitHub上の `main` への反映とSHA一致
+
+## 未実施・制約
+
+- macOS上での `setup.sh` ネイティブ実行は未実施です。Linux前提であり、ホストにPython 3.10もないためDockerを使用しました。
+- GPU学習、SmolVLA LoRAノートブック、全タスク・規定エピソード・規定ステップによる本評価は未実施です。
+- Dockerはローカル環境に合わせた `linux/arm64`、CPU版PyTorchです。リモートのAMD64/CUDA環境は次段階で確認が必要です。
+- Gym、robosuite macro、内蔵スコア設定に関するwarningがありましたが、テストと評価は正常終了しています。
+- リモート計算機上のcloneは、指定どおり実行していません。
+
+詳細は [DEVELOPMENT.md](/Users/cls-lab/Git/RobotCompetition/DEVELOPMENT.md:1) に記録しました。
+
+## 変更ファイル
+
+- [.gitignore](/Users/cls-lab/Git/RobotCompetition/.gitignore:1)
+  - 既存設定を維持して仮想環境、キャッシュ、データ、モデル重み、チェックポイント、評価結果、提出zipなどを追加
+- [DEVELOPMENT.md](/Users/cls-lab/Git/RobotCompetition/DEVELOPMENT.md:1)
+  - ローカル検証結果、実行コマンド、制約、リモート作業手順を追加
+
+競技コード、評価コード、提出インターフェースには変更していません。
+
+## `git remote -v`
+
+```text
+origin   https://github.com/Bioinfo-Rafael/RobotCompetition.git (fetch)
+origin   https://github.com/Bioinfo-Rafael/RobotCompetition.git (push)
+upstream https://github.com/matsuolab/PARC2026_pre (fetch)
+upstream https://github.com/matsuolab/PARC2026_pre (push)
+```
+
+## リモート計算機で次に実行するコマンド
+
+```bash
+git clone https://github.com/Bioinfo-Rafael/RobotCompetition.git
+cd RobotCompetition
+```
+
+clone後、最初に実行するセットアップコマンドは以下です。
+
+```bash
+bash setup.sh
+source env.sh
+```
