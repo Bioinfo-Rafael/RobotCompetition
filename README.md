@@ -151,3 +151,149 @@ python validate_submission.py my_submission.zip --static   # 静的検査のみ�
 [互換性メモ](docs/SMOLVLA_COMPATIBILITY.md)、リモート実行手順は
 [REMOTE_TRAINING.md](REMOTE_TRAINING.md) を参照すること。競技評価環境へ学習依存を
 直接インストールしないこと。
+
+
+
+------
+完了しました。`feat/smolvla-baseline`をGitHubへpush済みです。`main`は変更・mergeしておらず、リモート計算機へのSSH、clone、学習実行も行っていません。
+
+## 実装内容
+
+- [training/](/Users/cls-lab/Git/RobotCompetition/training)
+  - Notebook条件を移植した学習CLI、dataset inspection、評価、LoRA merge/export
+  - モデル・dataset・VLM revisionを固定したYAML
+  - `--dry-run`、2-step smoke用override、checkpoint頻度・出力先指定
+- [SmolVLA提出候補](/Users/cls-lab/Git/RobotCompetition/submissions/smolvla_baseline)
+  - observation変換、Action Queue、決定論的mock backend
+  - lazy-loadの実SmolVLA backend
+  - `/health`、`/reset`、`/act`対応Policy Server
+  - 実モデルが未確認の間は安全に停止し、mock/randomへfallbackしない構成
+- [build_submission.py](/Users/cls-lab/Git/RobotCompetition/scripts/build_submission.py)
+  - symlink拒否、不要物除外、モデルSHA256、manifest生成、ZIP構造検査
+- [tests/](/Users/cls-lab/Git/RobotCompetition/tests)
+  - 指定された5種類のSmolVLAテストを追加
+- 文書
+  - [設計書](/Users/cls-lab/Git/RobotCompetition/docs/SMOLVLA_BASELINE_DESIGN.md)
+  - [互換性調査](/Users/cls-lab/Git/RobotCompetition/docs/SMOLVLA_COMPATIBILITY.md)
+  - [リモート実行手順](/Users/cls-lab/Git/RobotCompetition/REMOTE_TRAINING.md)
+  - [DEVELOPMENT.md](/Users/cls-lab/Git/RobotCompetition/DEVELOPMENT.md)
+- [README.md](/Users/cls-lab/Git/RobotCompetition/README.md)末尾の重複作業報告を整理
+- [.gitignore](/Users/cls-lab/Git/RobotCompetition/.gitignore)へcache、dataset、checkpoint、重み、結果、ZIP等を追加
+
+## Notebookから移植した主要条件
+
+- LeRobot: `0.6.0`
+- Python: `>=3.12,<3.14`
+- モデル: `lerobot/smolvla_libero_plus@7bb70aa5...`
+- Dataset: `lerobot/libero_plus@f3f49f42...`
+- 対象: LIBERO Spatial 10タスク、各5 episodeを等間隔選択、計50 episode
+- 入力: front/wrist画像、state `(8,)`、`task` instruction
+- 出力: Action Chunk `(50,7)`、observation historyなし
+- LoRA: rank 16、alpha 16、dropoutはPEFT既定の0.0
+- 対象module: action expertのQ/V projectionとstate/action/time projection
+- 3,000 steps、batch size 1、gradient accumulationなし
+- AdamW、LR `3e-4`、betas `(0.9,0.95)`、weight decay `1e-10`、clip norm `10`
+- cosine warmup 100 steps、final LR `3e-5`
+- BF16対応GPUではBF16、それ以外はNotebook上FP16
+- mergeは`PeftModel.merge_and_unload(safe_merge=True)`を使用
+
+APIと観測変換はLeRobot公式の[SmolVLA実装](https://github.com/huggingface/lerobot/blob/v0.6.0/src/lerobot/policies/smolvla/modeling_smolvla.py)と[LIBERO processor](https://github.com/huggingface/lerobot/blob/v0.6.0/src/lerobot/processor/env_processor.py)を根拠にしています。
+
+## ローカル環境と検証結果
+
+- macOS 26.5、Apple M4、arm64
+- ホストPython 3.14.5
+- Docker 29.4.3、Linux/arm64
+- 評価コンテナ: Python 3.10.12、PyTorch 2.11.0+cpu、CUDA・LeRobotなし
+
+成功した確認:
+
+- `pytest -q`: `69 passed, 1 skipped`
+- training、dataset inspection、export、LeRobot評価、submission builderの全dry-run成功
+- dry-run中のモデル・dataset downloadなし
+- 静的validator: `PASS (errors=0, warnings=0)`
+- mock ZIP動的validator: `PASS (errors=0, warnings=0)`
+- `/health`、`/reset`、`/act`正常
+- Actionは有限な`float32 shape (7,)`
+- mock出力の決定性確認
+- mock `/act`: mean約0.006秒、max約0.009秒
+- Track 1を1タスク・1 episode・最大1 stepで完走
+- mockの成功率0%は想定どおり
+
+主な実行コマンドは、Docker内での`pytest -q`、各`--dry-run`、mock ZIP作成、`validate_submission.py`、短時間pipeline評価、`git commit`、`git push`、`git ls-remote`、GitHub APIによるSHA照合です。
+
+## 未確認事項
+
+LeRobot v0.6.0はPython 3.12以上を要求するため、競技Python 3.10へ直接導入できません。[v0.6.0 pyproject](https://github.com/huggingface/lerobot/blob/v0.6.0/pyproject.toml)
+
+Python 3.10対応候補はLeRobot v0.4.4ですが、v0.6.0で生成したmerged checkpointのロードと数値一致は未確認です。[v0.4.4 pyproject](https://github.com/huggingface/lerobot/blob/v0.4.4/pyproject.toml)、[Python 3.10 requirements](https://github.com/huggingface/lerobot/blob/v0.4.4/requirements-ubuntu.txt)
+
+以下もリモートでの確認が必要です。
+
+- 実dataset inspection
+- 2-step／full LoRA学習
+- merged checkpointの実ロード
+- 空cache・ネットワーク遮断下での起動
+- Python 3.10候補環境での推論
+- L4のVRAM、cold/warm latency
+- 実モデルによるvalidator／Track 1評価
+
+L4は公式仕様上24GB・BF16対応ですが、今回のcheckpointでは未計測です。[NVIDIA L4仕様](https://www.nvidia.com/ja-jp/data-center/l4/)
+
+## Commitとpush
+
+コミット:
+
+- `d8fc13a21a6683fe36a98336c8b65dda90207091` — Add reproducible SmolVLA LoRA training pipeline
+- `09095867877756f58986ff264b912dec815f6c24` — Add SmolVLA submission policy with mock dry run
+- `8ce263f6467b7ea3e489262faad8be4787235dde` — Document remote training and compatibility checks
+
+push先:
+
+- [feat/smolvla-baseline](https://github.com/Bioinfo-Rafael/RobotCompetition/tree/feat/smolvla-baseline)
+- local、`git ls-remote`、GitHub APIのSHAがすべて`8ce263f6467b7ea3e489262faad8be4787235dde`で一致
+- `main`は`caf1b055215e7c4da9de098d3088b80d6d796b23`のまま
+- PR作成・mergeは未実施
+
+`git remote -v`:
+
+```text
+origin   https://github.com/Bioinfo-Rafael/RobotCompetition.git (fetch)
+origin   https://github.com/Bioinfo-Rafael/RobotCompetition.git (push)
+upstream https://github.com/matsuolab/PARC2026_pre (fetch)
+upstream https://github.com/matsuolab/PARC2026_pre (push)
+```
+
+## リモートで次に実行するコマンド
+
+```bash
+git clone --branch feat/smolvla-baseline --single-branch \
+  https://github.com/Bioinfo-Rafael/RobotCompetition.git
+cd RobotCompetition
+
+nvidia-smi
+python3.12 -m venv .venv-train
+source .venv-train/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r training/requirements-train.txt
+```
+
+Full training:
+
+```bash
+python training/train_smolvla_lora.py \
+  --config training/configs/smolvla_lora_baseline.yaml \
+  --output-dir outputs/smolvla_libero_plus_spatial_lora \
+  --save-frequency 500
+```
+
+Submission作成:
+
+```bash
+python scripts/build_submission.py \
+  --source submissions/smolvla_baseline \
+  --model-path outputs/smolvla_libero_plus_spatial_lora_merged \
+  --output dist/smolvla_baseline.zip
+```
+
+競技評価環境は学習環境と分離し、必要になった段階で`bash setup.sh`、`source env.sh`を実行してください。次の最優先課題は、リモートL4上でのdataset inspection、2-step学習、export、Python 3.10互換性、empty-cache offline起動の順です。
