@@ -235,11 +235,9 @@ def main() -> int:
         save_frequency=save_frequency,
         output_dir=output_dir,
     )
-    if output_dir.exists() and any(output_dir.iterdir()):
-        print(f"Refusing to overwrite non-empty output directory: {output_dir}", file=sys.stderr)
+    if output_dir.exists():
+        print(f"Refusing to use existing output directory: {output_dir}", file=sys.stderr)
         return 2
-    output_dir.mkdir(parents=True, exist_ok=True)
-
     env = os.environ.copy()
     try:
         import torch
@@ -249,6 +247,9 @@ def main() -> int:
         env["ACCELERATE_MIXED_PRECISION"] = "fp16"
     env["PYTHONUNBUFFERED"] = "1"
     env["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    # Avoid a stale user-level `lerobot-train` entrypoint selecting another
+    # Python environment (and therefore another torch/CUDA installation).
+    command = [sys.executable, "-m", "lerobot.scripts.lerobot_train", *command[1:]]
     print(pretty_command(command), flush=True)
     subprocess.run(command, env=env, check=True)
     return 0
