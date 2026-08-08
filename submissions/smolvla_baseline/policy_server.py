@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request, Response
 import uvicorn
 
 from parc_policy import ActionQueue, MockBackend, ObservationAdapter, SmolVLABackend, load_policy_config
+from parc_policy.policy_diagnostics import PolicyDiagnostics
 
 
 class BasePolicy(ABC):
@@ -48,6 +49,7 @@ class MyPolicy(BasePolicy):
         self.actions = ActionQueue(self.config.chunk_length, self.config.replan_interval)
         self.instruction = ""
         self.last_inference_seconds: float | None = None
+        self.diagnostics = PolicyDiagnostics()
 
     def reset(self, instruction: str = "") -> None:
         if not isinstance(instruction, str):
@@ -56,10 +58,16 @@ class MyPolicy(BasePolicy):
         self.actions.reset()
         self.backend.reset()
         self.last_inference_seconds = None
+        self.diagnostics.reset()
 
     def get_action(self, obs: dict[str, np.ndarray]) -> np.ndarray:
+        adapter_started = time.perf_counter()
         adapted = self.adapter.adapt(obs, self.instruction)
-        if self.actions.needs_replan:
+        adapter_seconds = time.perf_counter() - adapter_started
+        replan = self.actions.needs_replan
+        queue_before = len(self.actions)
+        chunk = None
+        if replan:
             started = time.perf_counter()
             chunk = self.backend.predict_action_chunk(adapted)
             self.last_inference_seconds = time.perf_counter() - started
@@ -70,6 +78,8 @@ class MyPolicy(BasePolicy):
             raise RuntimeError(f"Policy action must have shape (7,), got {action.shape}")
         if not np.isfinite(action).all():
             raise RuntimeError("Policy action contains NaN or Inf")
+        self.diagnostics.record(replan=replan, chunk=chunk, inference_s=self.last_inference_seconds if replan else None,
+                                adapter_s=adapter_seconds, queue_before=queue_before, queue_after=len(self.actions), action=action)
         return action
 
 

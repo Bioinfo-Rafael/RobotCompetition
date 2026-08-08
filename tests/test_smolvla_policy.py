@@ -30,3 +30,13 @@ def test_real_backend_never_falls_back_to_mock(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(policy_server, "SmolVLABackend", fail_real_backend)
     with pytest.raises(RuntimeError, match="real backend selected"):
         MyPolicy(POLICY_CONFIG)
+
+
+def test_diagnostics_are_a_noop_by_default(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """The competition path must not write files without the explicit opt-in."""
+    monkeypatch.delenv("PARC_DIAGNOSTICS", raising=False)
+    monkeypatch.setenv("PARC_DIAGNOSTICS_DIR", str(tmp_path))
+    policy = MyPolicy(POLICY_CONFIG, backend_override="mock")
+    policy.reset("task")
+    policy.get_action(synthetic_observation())
+    assert not list(tmp_path.iterdir())
