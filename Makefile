@@ -1,13 +1,15 @@
 .PHONY: diagnostics-test diagnostics-demo diagnostics-analyze diagnostics-report diagnostics-compare
 
+DIAGNOSTICS_DEMO_DIR ?= /tmp/parc-diagnostics-demo
+
 diagnostics-test:
 	pytest -q tests/test_diagnostics.py
 
 diagnostics-demo:
-	rm -rf /tmp/parc-diagnostics-demo
-	python -m diagnostics.synthetic --output /tmp/parc-diagnostics-demo
-	python -m diagnostics.all /tmp/parc-diagnostics-demo
-	@echo "Open /tmp/parc-diagnostics-demo/analysis/report.html"
+	@test ! -e "$(DIAGNOSTICS_DEMO_DIR)" || (echo "Refusing to overwrite $(DIAGNOSTICS_DEMO_DIR); choose DIAGNOSTICS_DEMO_DIR=/tmp/new-demo" && exit 1)
+	python -m diagnostics.synthetic --output "$(DIAGNOSTICS_DEMO_DIR)"
+	python -m diagnostics.all "$(DIAGNOSTICS_DEMO_DIR)"
+	@echo "Open $(DIAGNOSTICS_DEMO_DIR)/analysis/report.html"
 
 diagnostics-analyze:
 	python -m diagnostics.analyze $(RUN)
