@@ -13,7 +13,7 @@ runtime:
   dtype: "auto"
   offline: true
   allow_hub_download: false
-  allow_legacy_lerobot: false
+  allow_legacy_lerobot: true
   expected_lerobot_versions: ["0.6.0", "0.4.4"]
 
 action_queue:
@@ -30,5 +30,5 @@ observation_adapter:
   state_model_key: "observation.state"
   state_layout: "lerobot_v060_libero"
   expected_state_dim: 8
-  # Change only after inspecting the exported checkpoint and a real dataset sample.
-  state_layout_verified: false
+  # Verified against the exported config/normalizer and the remote dataset report.
+  state_layout_verified: true

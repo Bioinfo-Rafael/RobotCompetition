@@ -127,7 +127,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", type=str, default="0.0.0.0")
-    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "policy_config.yaml"))
+    parser.add_argument("--config")
     parser.add_argument("--backend", choices=["smolvla", "mock"])
     args = parser.parse_args()
     set_policy(MyPolicy(args.config, backend_override=args.backend))

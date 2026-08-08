@@ -186,3 +186,29 @@ python scripts/build_submission.py \
 - 実backendはこれらを確認するまで `state_layout_verified: false` と `allow_legacy_lerobot: false` で停止し、mockやrandom policyへfallbackしない。
 
 詳細は `docs/SMOLVLA_BASELINE_DESIGN.md`、`docs/SMOLVLA_COMPATIBILITY.md`、`REMOTE_TRAINING.md` に記録した。リモート計算機へのSSH、clone、dataset取得、学習実行は行っていない。
+
+## 実モデル提出候補の互換性確認（2026-08-08）
+
+remoteで完了した3,000-step LoRA学習のmerged exportを、Downloads上では変更せず
+read-only mountして確認した。exportはfront/wrist `(3,256,256)`、state `(8,)`、
+action `(7,)`、chunk 50を宣言し、normalizerも同じschemaだった。
+
+公式Python 3.10 Docker環境では、通常の`lerobot[smolvla]==0.4.4`が不要な
+`pynput -> evdev`を引き込み、`Python.h`不足でinstallに失敗した。そのためApache-2.0
+の公式LeRobot 0.4.4 wheelを未改変で`submissions/smolvla_baseline/vendor/`へ同梱し、
+requirementsは推論に必要なPyPI依存だけを列挙した。
+
+新規Python 3.10 venv、空HF cache、`HF_HUB_OFFLINE=1`、
+`TRANSFORMERS_OFFLINE=1`で以下を確認した。
+
+- requirements installと`pip check`成功（`evdev`なし）
+- 865MB merged checkpointのロード成功
+- 1回推論はCPU約2.3秒、有限な`float32 (7,)`、残り49 actionをqueue
+- 実モデル動的validatorは`PASS (errors=0, warnings=1)`
+- `/health`、`/reset`、`/act`成功、`/act` max 2.654秒（CPU）
+- warningはflow-matching推論の非決定性のみ
+- 全テスト`71 passed`
+
+最終的に未確認なのはNVIDIA環境でのCUDA起動・VRAM・cold/warm latencyと、短い
+Track 1実ロールアウトである。ローカルCPUでの動的検証には、最終CUDA設定からdevice
+だけを一時configで`cpu`へ変更した。

@@ -80,3 +80,10 @@ LIBERO の MIT License が及ぶ。
 各ライセンスの全文は、`setup.sh` 実行後に取得された各パッケージ／リポジトリの
 配布物内（例: 各 `git clone` 先の `LICENSE`、`venv/lib/.../site-packages/<pkg>/`
 配下のライセンスファイルや `*.dist-info/`）に含まれる。
+
+## 提出候補に同梱するPythonパッケージ
+
+`submissions/smolvla_baseline/vendor/`には、PyPIの`lerobot==0.4.4` wheelの内容を
+未改変で同梱している。LeRobotはCopyright 2024 The Hugging Face team、
+Apache License 2.0であり、完全なライセンス条文は
+`vendor/lerobot-0.4.4.dist-info/licenses/LICENSE`に保持している。

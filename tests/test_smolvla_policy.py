@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+import submissions.smolvla_baseline.policy_server as policy_server
 from submissions.smolvla_baseline.policy_server import MyPolicy
-from submissions.smolvla_baseline.parc_policy.config import PolicyConfigError
 from tests.smolvla_helpers import POLICY_CONFIG, synthetic_observation
 
 
@@ -23,6 +23,10 @@ def test_policy_passes_instruction_consumes_queue_and_resets() -> None:
     np.testing.assert_array_equal(first, repeated)
 
 
-def test_real_backend_never_falls_back_to_mock() -> None:
-    with pytest.raises(PolicyConfigError, match="state_layout_verified"):
+def test_real_backend_never_falls_back_to_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_real_backend(_config):
+        raise RuntimeError("real backend selected")
+
+    monkeypatch.setattr(policy_server, "SmolVLABackend", fail_real_backend)
+    with pytest.raises(RuntimeError, match="real backend selected"):
         MyPolicy(POLICY_CONFIG)

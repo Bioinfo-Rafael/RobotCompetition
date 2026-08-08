@@ -1,14 +1,53 @@
 from __future__ import annotations
 
 import importlib.metadata
+import json
 import os
 from pathlib import Path
+import tempfile
 from typing import Any
 
 import numpy as np
 
 from .config import PolicyConfig
 from .observation_adapter import AdaptedObservation
+
+
+def _load_pretrained_config(
+    config_class: Any,
+    model_ref: str | Path,
+    *,
+    lerobot_version: str,
+    revision: str | None,
+    local_files_only: bool,
+) -> Any:
+    """Load an exported config, migrating the one known v0.6 -> v0.4 field."""
+    if lerobot_version != "0.4.4":
+        return config_class.from_pretrained(
+            model_ref,
+            revision=revision,
+            local_files_only=local_files_only,
+        )
+
+    model_path = Path(model_ref)
+    if not model_path.is_dir():
+        raise RuntimeError("LeRobot 0.4.4 compatibility mode requires a local exported model")
+    config_path = model_path / "config.json"
+    raw = json.loads(config_path.read_text(encoding="utf-8"))
+    if raw.get("type") != "smolvla":
+        raise RuntimeError(f"Expected a SmolVLA config, got type={raw.get('type')!r}")
+
+    # LeRobot v0.6.0 added this provenance field. It does not affect the model
+    # architecture or weights, but v0.4.4's strict Draccus decoder rejects it.
+    raw.pop("pretrained_revision", None)
+    with tempfile.TemporaryDirectory(prefix="parc-smolvla-config-") as temporary:
+        migrated_path = Path(temporary) / "config.json"
+        migrated_path.write_text(json.dumps(raw), encoding="utf-8")
+        return config_class.from_pretrained(
+            migrated_path.parent,
+            revision=revision,
+            local_files_only=local_files_only,
+        )
 
 
 class SmolVLABackend:
@@ -67,8 +106,10 @@ class SmolVLABackend:
 
         if not hasattr(SmolVLAPolicy, "predict_action_chunk"):
             raise RuntimeError("SmolVLAPolicy.predict_action_chunk is unavailable in this LeRobot build")
-        policy_config = PreTrainedConfig.from_pretrained(
+        policy_config = _load_pretrained_config(
+            PreTrainedConfig,
             model_ref,
+            lerobot_version=version,
             revision=self.config.model_revision,
             local_files_only=self.config.offline,
         )

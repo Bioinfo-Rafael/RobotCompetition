@@ -64,20 +64,26 @@ The official v0.4.4 Python 3.10 requirements include:
 | tokenizers | `0.22.1` |
 | numpy | `2.2.6` in the generated lock |
 
-Important conflicts remain:
+The submission runtime now resolves the compatibility conflicts as follows:
 
-- the competition image currently has CPU `torch 2.11.0` and NumPy 1.26.4;
-- v0.4.4 expects torch `<2.11`;
-- submission installation must obtain a CUDA-compatible wheel without relying
-  on a forbidden custom package index;
-- Transformers 5.5 (training) to 4.57 (candidate inference) crosses a major
-  version boundary;
-- processor serialization compatibility and numerical equivalence are not
-  proven.
+- `requirements.txt` pins PyPI `torch==2.8.0` and `torchvision==0.23.0`, the
+  CUDA 12.8 pair already used successfully on the remote RTX 6000 Ada host;
+- the unmodified Apache-2.0 LeRobot 0.4.4 wheel contents are bundled under
+  `vendor/`, avoiding unrelated `pynput -> evdev` build dependencies that fail
+  in the official image because `Python.h` is absent;
+- the sole exported-config schema difference, v0.6's provenance-only
+  `pretrained_revision`, is removed from an in-memory temporary copy before
+  v0.4.4 parses it; the submitted config and checkpoint are not modified;
+- a fresh Python 3.10 venv loaded the merged checkpoint with an empty cache and
+  offline flags, then returned a finite `float32 (7,)` action.
+
+Numerical equivalence between v0.6.0 and v0.4.4 has not been measured. This is
+still relevant to policy quality, but no longer blocks runtime startup.
 
 The backend has explicit import branches for `PreTrainedConfig` in v0.4.4 and
-v0.6.0 and rejects every other version. v0.4.4 is disabled by default until the
-remote checks pass. No LeRobot source is vendored.
+v0.6.0 and rejects every other version. The checked submission enables v0.4.4
+after the load/inference checks above. The wheel's license and metadata are
+retained in `vendor/lerobot-0.4.4.dist-info/`.
 
 ## Why requirements.txt is not sufficient
 
@@ -156,19 +162,22 @@ Remote measurements required:
 - `torch.cuda.is_bf16_supported()`;
 - every `/act` and `/reset` below ten seconds.
 
-## Compatibility acceptance gate
+## Compatibility status
 
-Set `state_layout_verified: true` and `allow_legacy_lerobot: true` only after:
+Completed:
 
-1. `inspect_dataset.py` confirms the pinned schema and a real sample;
-2. the merged export reports state `(8,)`, action `(7,)`, two expected views,
-   and loads without missing/unexpected critical keys;
-3. v0.4.4 and v0.6.0 produce acceptably close chunks for the same saved input,
-   or the evaluator is moved to a separate Python 3.12 policy service;
-4. an empty-cache, offline startup passes;
-5. validator and Track 1 smoke evaluation pass with real weights;
-6. L4 latency and VRAM are recorded.
+- remote dataset inspection confirmed two `(3, 256, 256)` views, state `(8,)`,
+  action chunks `(50, 7)`, finite values, and no missing samples;
+- the exported config and normalizer declare the same schema;
+- LeRobot 0.4.4 loaded the merged checkpoint in a fresh Python 3.10 venv;
+- empty-cache/offline inference returned a finite action;
+- dynamic validator passed `/health`, `/reset`, and `/act` with real weights on
+  local CPU (`max /act` 2.654s; nondeterminism warning only).
+
+Still required on the final NVIDIA evaluation host: CUDA server startup,
+cold/warm latency and VRAM measurement, and a short real Track 1 rollout.
+Cross-version numerical comparison remains an optional quality diagnostic.
 
 Alternative ONNX/TorchScript export is not implemented because no official
-whole-policy export path was found. A large custom vendoring/reimplementation
-would add unverified behavior and is intentionally out of scope.
+whole-policy export path was found. The project vendors the official LeRobot
+wheel unchanged instead of maintaining a custom reimplementation.

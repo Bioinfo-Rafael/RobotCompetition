@@ -167,7 +167,7 @@ python validate_submission.py my_submission.zip --static   # 静的検査のみ�
   - observation変換、Action Queue、決定論的mock backend
   - lazy-loadの実SmolVLA backend
   - `/health`、`/reset`、`/act`対応Policy Server
-  - 実モデルが未確認の間は安全に停止し、mock/randomへfallbackしない構成
+  - 検証済みのPython 3.10 / LeRobot 0.4.4互換経路（mock/randomへfallbackしない）
 - [build_submission.py](/Users/cls-lab/Git/RobotCompetition/scripts/build_submission.py)
   - symlink拒否、不要物除外、モデルSHA256、manifest生成、ZIP構造検査
 - [tests/](/Users/cls-lab/Git/RobotCompetition/tests)
@@ -208,7 +208,7 @@ APIと観測変換はLeRobot公式の[SmolVLA実装](https://github.com/huggingf
 
 成功した確認:
 
-- `pytest -q`: `69 passed, 1 skipped`
+- `pytest -q`: `71 passed`
 - training、dataset inspection、export、LeRobot評価、submission builderの全dry-run成功
 - dry-run中のモデル・dataset downloadなし
 - 静的validator: `PASS (errors=0, warnings=0)`
@@ -226,17 +226,14 @@ APIと観測変換はLeRobot公式の[SmolVLA実装](https://github.com/huggingf
 
 LeRobot v0.6.0はPython 3.12以上を要求するため、競技Python 3.10へ直接導入できません。[v0.6.0 pyproject](https://github.com/huggingface/lerobot/blob/v0.6.0/pyproject.toml)
 
-Python 3.10対応候補はLeRobot v0.4.4ですが、v0.6.0で生成したmerged checkpointのロードと数値一致は未確認です。[v0.4.4 pyproject](https://github.com/huggingface/lerobot/blob/v0.4.4/pyproject.toml)、[Python 3.10 requirements](https://github.com/huggingface/lerobot/blob/v0.4.4/requirements-ubuntu.txt)
+Python 3.10ではLeRobot v0.4.4を使用し、v0.6.0で生成したmerged checkpointのオフラインロードと実推論まで確認済みです。v0.6.0との数値一致は未計測です。[v0.4.4 pyproject](https://github.com/huggingface/lerobot/blob/v0.4.4/pyproject.toml)
 
 以下もリモートでの確認が必要です。
 
-- 実dataset inspection
-- 2-step／full LoRA学習
-- merged checkpointの実ロード
-- 空cache・ネットワーク遮断下での起動
-- Python 3.10候補環境での推論
-- L4のVRAM、cold/warm latency
-- 実モデルによるvalidator／Track 1評価
+- 最終NVIDIA環境でのCUDAサーバー起動
+- GPUのVRAM、cold/warm latency
+- 実モデルによる短いTrack 1評価
+- v0.6.0とv0.4.4の数値比較（品質診断）
 
 L4は公式仕様上24GB・BF16対応ですが、今回のcheckpointでは未計測です。[NVIDIA L4仕様](https://www.nvidia.com/ja-jp/data-center/l4/)
 
@@ -296,4 +293,4 @@ python scripts/build_submission.py \
   --output dist/smolvla_baseline.zip
 ```
 
-競技評価環境は学習環境と分離し、必要になった段階で`bash setup.sh`、`source env.sh`を実行してください。次の最優先課題は、リモートL4上でのdataset inspection、2-step学習、export、Python 3.10互換性、empty-cache offline起動の順です。
+競技評価環境は学習環境と分離し、必要になった段階で`bash setup.sh`、`source env.sh`を実行してください。次の優先確認は、最終NVIDIA環境でのCUDAサーバー起動、cold/warm latency・VRAM計測、短いTrack 1ロールアウトです。
