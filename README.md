@@ -143,12 +143,14 @@ python validate_submission.py my_submission.zip --static   # 静的検査のみ�
 | [examples/](examples/) | 学習の参考例（SmolVLA の LoRA 追加学習ノートブック）。提出には必須ではない |
 | [tests/](tests/) | ハーネスの単体テスト |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | setup.sh が取得する第三者製ソフトのライセンス表記 |
+| [TRAINING_TO_SUBMISSION.md](TRAINING_TO_SUBMISSION.md) | clone直後から学習・export・提出ZIP作成までの手順 |
 
 ## SmolVLA LoRAベースライン開発
 
 配布Notebookを再現する学習CLIと、mockで検証可能な提出候補を別環境として追加している。
-学習条件と未解決のPython互換性は [設計書](docs/SMOLVLA_BASELINE_DESIGN.md) と
-[互換性メモ](docs/SMOLVLA_COMPATIBILITY.md)、リモート実行手順は
+学習条件と互換性は [設計書](docs/SMOLVLA_BASELINE_DESIGN.md) と
+[互換性メモ](docs/SMOLVLA_COMPATIBILITY.md)、一連の実行順は
+[TRAINING_TO_SUBMISSION.md](TRAINING_TO_SUBMISSION.md)、詳細なリモート手順は
 [REMOTE_TRAINING.md](REMOTE_TRAINING.md) を参照すること。競技評価環境へ学習依存を
 直接インストールしないこと。
 
