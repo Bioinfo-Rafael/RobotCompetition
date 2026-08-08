@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import sys
 
@@ -6,7 +7,7 @@ import sys
 # LeRobot itself is vendored because its full wheel pulls robot/keyboard extras
 # that need system development headers which the official image does not ship.
 _VENDOR = Path(__file__).resolve().parent.parent / "vendor"
-if _VENDOR.is_dir() and str(_VENDOR) not in sys.path:
+if os.environ.get("PARC_USE_INSTALLED_LEROBOT") != "1" and _VENDOR.is_dir() and str(_VENDOR) not in sys.path:
     sys.path.insert(0, str(_VENDOR))
 
 from .action_queue import ActionQueue
