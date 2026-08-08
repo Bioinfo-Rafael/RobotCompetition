@@ -1,6 +1,10 @@
 """Local/example-task rollout recorder.  This is not the official evaluator."""
 from __future__ import annotations
 import argparse, os, time, json
+# The remote host may expose CUDA but not EGL's PLATFORM_DEVICE extension.
+# Diagnostics use LIBERO's software offscreen renderer by default; this is
+# isolated to this observer and never changes the official evaluator.
+os.environ.setdefault("MUJOCO_GL", "osmesa")
 from pathlib import Path
 import numpy as np
 from pipeline.config import EvalConfig, PerturbationConfig
