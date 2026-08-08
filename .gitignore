@@ -53,6 +53,14 @@ runs/
 wandb/
 dist/
 
+# Local diagnostic recordings and rendered artifacts (can contain real rollout frames)
+diagnostic_runs/
+videos/
+figures/
+reports/
+*.mp4
+*.webm
+
 # Generated submission archives
 submission*.zip
 *_submission.zip
