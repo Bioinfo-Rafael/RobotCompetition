@@ -1,0 +1,5 @@
+# Minimal random-policy protocol server used only by compose.diagnostics.yaml.
+fastapi==0.115.11
+uvicorn==0.34.0
+msgpack==1.1.0
+numpy==1.26.4

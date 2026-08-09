@@ -8,6 +8,8 @@ assets.zip
 # Local Python environments and generated setup files
 .venv/
 .venv-*/
+.parc-eval/
+.parc-osmesa/
 env/
 ENV/
 env.sh

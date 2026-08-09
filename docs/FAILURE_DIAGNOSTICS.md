@@ -17,7 +17,8 @@ open /tmp/parc-diagnostics-demo/analysis/report.html  # macOS
 
 The demo creates five synthetic traces (success, stuck, oscillation, collision,
 failed grasp), runs the complete analysis, and is safe on a Mac without LIBERO
-or a model. Real rollouts should be run only on the remote Linux/GPU host.
+or a model. A complete containerized local rollout smoke is available with
+`make diagnostics-local-smoke`; see `docs/LOCAL_EVALUATION.md`.
 
 ## Real example-task recording
 
@@ -41,20 +42,13 @@ planned convenience step; the JSONL remains lossless and inspectable now.
 
 The rollout path now probes MuJoCo rendering before it creates the LIBERO
 environment. That probe is intentionally separate from the official evaluator
-and exists only for diagnostics. On Linux with NVIDIA and a working Mesa OSMesa
-stack, the safest default is to run with the software renderer:
+and exists only for diagnostics. The reproducible Linux path uses private Mesa
+24.3.4 OSMesa through the process-local wrapper:
 
 ```bash
-NO_PROXY=127.0.0.1,localhost \
-no_proxy=127.0.0.1,localhost \
-python -m diagnostics.run_rollouts \
-  --server-url http://127.0.0.1:8010 \
-  --track track1 \
-  --n-episodes 1 \
-  --max-tasks 1 \
-  --max-steps 10 \
-  --output diagnostic_runs/renderer_smoke \
-  --render-backend osmesa
+PARC_OSMESA_PREFIX=/path/to/mesa-24.3.4 \
+PARC_SERVER_URL=http://127.0.0.1:8010 \
+scripts/run_local_diagnostics.sh full-smoke
 ```
 
 Use `--render-backend egl` only when the host EGL stack can create a headless

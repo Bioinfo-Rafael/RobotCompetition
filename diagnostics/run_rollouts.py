@@ -8,6 +8,7 @@ import logging
 import os
 import subprocess
 import sys
+import sysconfig
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,7 +53,7 @@ def _normalize_backend(render_backend: str) -> str:
 
 def _candidate_paths() -> list[Path]:
     roots: list[Path] = []
-    for key in ("EVAL_PREFIX", "CONDA_PREFIX", "VIRTUAL_ENV"):
+    for key in ("PARC_OSMESA_PREFIX", "EVAL_PREFIX", "CONDA_PREFIX", "VIRTUAL_ENV"):
         value = os.environ.get(key)
         if value:
             roots.append(Path(value))
@@ -93,8 +94,11 @@ def _glob_existing(patterns: Iterable[Path]) -> list[str]:
 def _search_libraries() -> dict[str, list[str]]:
     lib_roots: list[Path] = []
     dri_roots: list[Path] = []
+    multiarch = sysconfig.get_config_var("MULTIARCH")
     for root in _candidate_paths():
         lib_roots.extend([root / "lib", root / "lib64", root])
+        if multiarch:
+            lib_roots.append(root / "lib" / multiarch)
         dri_roots.extend(
             [
                 root / "lib" / "dri",
@@ -108,10 +112,12 @@ def _search_libraries() -> dict[str, list[str]]:
                 Path("/usr/local/lib/dri"),
             ]
         )
+        if multiarch:
+            dri_roots.append(root / "lib" / multiarch / "dri")
 
     lib_osmesa = _glob_existing([path / "libOSMesa.so*" for path in lib_roots if path.exists()])
     swrast = _glob_existing([path / "swrast_dri.so" for path in dri_roots if path.exists()])
-    magick = _glob_existing([path / "libMagickWand.so*" for path in lib_roots if path.exists()])
+    magick = _glob_existing([path / "libMagickWand*.so*" for path in lib_roots if path.exists()])
     return {
         "libOSMesa.so": lib_osmesa,
         "swrast_dri.so": swrast,
@@ -136,12 +142,16 @@ def _pick_default_libgl_drivers_path() -> str | None:
 
 
 def _pick_default_magick_home() -> str | None:
+    multiarch = sysconfig.get_config_var("MULTIARCH")
     for root in _candidate_paths():
-        for candidate in (root / "lib", root):
-            if candidate.exists() and any(candidate.glob("libMagickWand.so*")):
+        candidates = [root / "lib", root]
+        if multiarch:
+            candidates.append(root / "lib" / multiarch)
+        for candidate in candidates:
+            if candidate.exists() and any(candidate.glob("libMagickWand*.so*")):
                 return str(root)
     for candidate in (Path("/usr"), Path("/usr/local"), Path("/opt/conda")):
-        if any(candidate.glob("lib*/libMagickWand.so*")):
+        if any(candidate.glob("lib*/libMagickWand*.so*")):
             return str(candidate)
     return None
 
@@ -266,6 +276,7 @@ def _build_renderer_failure_message(
         f"Selected backend: {render_backend}",
         f"MUJOCO_GL={_format_sequence(environment.mujo_co_gl)}",
         f"PYOPENGL_PLATFORM={_format_sequence(environment.pyopengl_platform)}",
+        f"LD_PRELOAD={_format_sequence(os.environ.get('LD_PRELOAD'))}",
         f"LD_LIBRARY_PATH={_format_sequence(os.environ.get('LD_LIBRARY_PATH'))}",
         f"LIBGL_DRIVERS_PATH={_format_sequence(environment.libgl_drivers_path)}",
         f"MAGICK_HOME={_format_sequence(environment.magick_home)}",
@@ -296,28 +307,23 @@ def _probe_headless_renderer(render_backend: str) -> tuple[RendererEnvironment, 
     libraries = _search_libraries()
     import mujoco
 
-    context = mujoco.GLContext(1, 1)
-    context.make_current()
-    model = mujoco.MjModel.from_xml_string("<mujoco><worldbody/></mujoco>")
-    data = mujoco.MjData(model)
-    scene = mujoco.MjvScene(model, maxgeom=0)
-    mujoco.mjv_updateScene(
-        model,
-        data,
-        mujoco.MjvOption(),
-        mujoco.MjvPerturb(),
-        mujoco.MjvCamera(),
-        mujoco.mjtCatBit.mjCAT_ALL,
-        scene,
+    model = mujoco.MjModel.from_xml_string(
+        """
+        <mujoco>
+          <worldbody>
+            <light pos="0 0 2"/>
+            <camera name="probe" pos="0 -2 1" xyaxes="1 0 0 0 0.45 0.89"/>
+            <geom type="sphere" size="0.1" rgba="0.2 0.6 0.9 1"/>
+          </worldbody>
+        </mujoco>
+        """
     )
-    mjr_context = mujoco.MjrContext(model, mujoco.mjtFontScale.mjFONTSCALE_100)
-    mujoco.mjr_setBuffer(mujoco.mjtFramebuffer.mjFB_OFFSCREEN, mjr_context)
-    pixels = np.zeros((1, 1, 3), dtype=np.uint8)
-    rect = mujoco.MjrRect(0, 0, 1, 1)
-    mujoco.mjr_rectangle(rect, 0, 0, 0, 1)
-    mujoco.mjr_readPixels(pixels, None, rect, mjr_context)
-    mjr_context.free()
-    context.free()
+    data = mujoco.MjData(model)
+    with mujoco.Renderer(model, height=64, width=64) as renderer:
+        renderer.update_scene(data, camera="probe")
+        pixels = renderer.render()
+    if pixels.shape != (64, 64, 3) or not np.isfinite(pixels).all():
+        raise RuntimeError(f"unexpected MuJoCo renderer output: {pixels.shape}")
     return environment, libraries
 
 

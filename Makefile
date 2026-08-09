@@ -1,4 +1,4 @@
-.PHONY: diagnostics-test diagnostics-demo diagnostics-analyze diagnostics-report diagnostics-compare
+.PHONY: diagnostics-test diagnostics-demo diagnostics-analyze diagnostics-report diagnostics-compare evaluation-build diagnostics-renderer-smoke diagnostics-local-smoke
 
 DIAGNOSTICS_DEMO_DIR ?= /tmp/parc-diagnostics-demo
 
@@ -19,3 +19,12 @@ diagnostics-report:
 
 diagnostics-compare:
 	python -m diagnostics.compare_runs $(RUNS)
+
+evaluation-build:
+	docker build -f Dockerfile.evaluation -t parc2026-evaluation .
+
+diagnostics-renderer-smoke: evaluation-build
+	docker run --rm parc2026-evaluation scripts/run_local_diagnostics.sh renderer-smoke
+
+diagnostics-local-smoke:
+	scripts/run_container_diagnostics.sh

@@ -92,7 +92,9 @@ def run_figures(rows: list[dict[str,Any]], output: Path) -> list[str]:
         ax.set_title(metric); ax.legend()
     plt.tight_layout(); plt.savefig(output/"success_vs_failure_distributions.png",dpi=130); plt.close(); made.append("success_vs_failure_distributions.png")
     selected=[x for x in ("success","collided","steps","jerk_mean","trajectory_length","rotation_norm_mean","action_norm_mean","latency_p95_s","chunk_disagreement_mae") if x in numeric]
-    if len(selected)>1:
+    # Correlation is undefined for a single observation. np.corrcoef returns a
+    # scalar in that case, which cannot be rendered as a heatmap.
+    if len(selected)>1 and len(rows)>1:
         values=np.asarray([[float(r.get(k,np.nan)) for k in selected] for r in rows]); corr=np.corrcoef(np.nan_to_num(values,nan=np.nanmean(values,axis=0)),rowvar=False)
         fig,ax=plt.subplots(figsize=(8,7)); im=ax.imshow(corr,vmin=-1,vmax=1,cmap="coolwarm"); ax.set(xticks=range(len(selected)),xticklabels=selected,yticks=range(len(selected)),yticklabels=selected); plt.setp(ax.get_xticklabels(),rotation=45,ha="right"); fig.colorbar(im,ax=ax); plt.tight_layout(); plt.savefig(output/"correlation_pearson.png",dpi=130); plt.close(); made.append("correlation_pearson.png")
         # Spearman is Pearson on rank order; it is descriptive for a binary success field.

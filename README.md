@@ -296,3 +296,17 @@ python scripts/build_submission.py \
 ```
 
 競技評価環境は学習環境と分離し、必要になった段階で`bash setup.sh`、`source env.sh`を実行してください。次の優先確認は、最終NVIDIA環境でのCUDAサーバー起動、cold/warm latency・VRAM計測、短いTrack 1ロールアウトです。
+
+## 再現可能なrollout diagnostics環境
+
+macOSを含むローカル環境では、policy serverとevaluatorを分離したLinux container smokeを
+1コマンドで実行できる。evaluatorはprivate prefixに構築したMesa 24.3.4 OSMesaを使用し、
+hostのMesa/NVIDIAライブラリや学習環境を変更しない。
+
+```bash
+make diagnostics-local-smoke
+```
+
+rendererのみの確認、native Linuxでの専用`.parc-eval`構築、実SmolVLA serverへの接続、
+container build/runの詳細は
+[ローカル評価環境ガイド](docs/LOCAL_EVALUATION.md)を参照すること。

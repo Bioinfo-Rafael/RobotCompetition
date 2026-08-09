@@ -11,6 +11,7 @@ from diagnostics.build_report import build_report
 from diagnostics.compare_runs import compare_runs
 from diagnostics.events import detect_events
 from diagnostics.episode_features import chunk_disagreement, extract_episode_features
+from diagnostics.plotting.plots import run_figures
 from diagnostics.recorder import EpisodeTrace, RunRecorder, load_episode
 from diagnostics.synthetic import create_demo
 
@@ -45,6 +46,15 @@ def test_demo_analysis_report_and_comparison(tmp_path: Path) -> None:
 def test_corrupted_trace_is_recorded_not_fatal(tmp_path: Path) -> None:
     root=tmp_path/"broken";root.mkdir();(root/"episode_000").mkdir();(root/"episode_000"/"metadata.json").write_text("{")
     assert analyze_run(root)==[];assert (root/"analysis"/"corrupt_traces.txt").exists()
+
+
+def test_run_figures_handles_single_episode(tmp_path: Path) -> None:
+    made = run_figures(
+        [{"task": "task", "seed": 42, "success": 0, "collided": 0, "steps": 10}],
+        tmp_path,
+    )
+    assert "task_seed_success_heatmap.png" in made
+    assert "correlation_pearson.png" not in made
 
 
 def test_renderer_environment_is_configured_before_runtime_imports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

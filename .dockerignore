@@ -2,6 +2,10 @@ venv/
 LIBERO-plus/
 LIBERO/
 results/
+outputs/
+diagnostic_runs/
+.parc-eval/
+.parc-osmesa/
 __pycache__/
 *.pyc
 assets.zip
