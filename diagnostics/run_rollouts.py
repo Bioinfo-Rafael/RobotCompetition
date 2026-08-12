@@ -10,9 +10,9 @@ import subprocess
 import sys
 import sysconfig
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -212,13 +212,36 @@ def _privileged(obs, initial, interest):
     positions = {
         key[:-4]: np.asarray(value)
         for key, value in obs.items()
-        if key.endswith("_pos") and not key.startswith("robot0") and not key.endswith("_to_robot0")
+        if key.endswith("_pos") and not key.startswith("robot0") and "_to_" not in key
     }
     if positions:
-        distances = [np.linalg.norm(value - eef) for value in positions.values()]
-        result["eef_object_distance"] = min(distances)
-        displacement = [np.sum(np.abs(value - initial.get(key, value))) for key, value in positions.items() if key not in interest]
-        result["collision"] = any(delta > 0.001 for delta in displacement)
+        target_names = sorted(set(positions).intersection(interest))
+        target_positions = [positions[name] for name in target_names]
+        distance_positions = target_positions or list(positions.values())
+        result["eef_object_distance"] = min(
+            np.linalg.norm(value - eef) for value in distance_positions
+        )
+
+        if target_names:
+            # Track the first declared object of interest deterministically. Track 1
+            # tasks currently declare one manipulated object; retaining xyz allows
+            # transport and post-grasp drop hypotheses to be checked offline.
+            target_name = target_names[0]
+            target_position = positions[target_name]
+            target_initial = initial.get(target_name, target_position)
+            target_displacement = float(np.linalg.norm(target_position - target_initial))
+            result["target_object_position"] = target_position
+            result["target_object_displacement"] = target_displacement
+            result["object_moved"] = target_displacement > 0.005
+
+        non_target_displacements = [
+            float(np.sum(np.abs(value - initial.get(key, value))))
+            for key, value in positions.items()
+            if key not in interest
+        ]
+        non_target_max = max(non_target_displacements, default=0.0)
+        result["non_target_max_displacement"] = non_target_max
+        result["collision"] = non_target_max > 0.001
     return result
 
 
@@ -330,7 +353,7 @@ def _probe_headless_renderer(render_backend: str) -> tuple[RendererEnvironment, 
 def _render_probe_main(render_backend: str) -> int:
     try:
         environment, libraries = _probe_headless_renderer(render_backend)
-    except Exception as error:  # pragma: no cover - exercised only on failing hosts
+    except Exception as error:  # noqa: BLE001  # pragma: no cover - host diagnostics
         next_backend = "egl" if render_backend != "egl" else "osmesa"
         message = _build_renderer_failure_message(
             render_backend=render_backend,
@@ -468,7 +491,7 @@ def run_rollouts(
                     started = time.perf_counter()
                     action = client.get_action(obs)
                     latency = time.perf_counter() - started
-                    next_obs, reward, done, info = env.step(action)
+                    next_obs, _reward, done, _info = env.step(action)
                     privileged = _privileged(next_obs, initial, interest)
                     collided = collided or bool(privileged.get("collision", False))
                     trace.add_step(
