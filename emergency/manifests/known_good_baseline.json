@@ -1,0 +1,7 @@
+{
+  "model_sha256": "5baaa16441f379bdb7338d52bb6c51c773bc77778c69cf72219968c0af82134e",
+  "expected_zip_name": "smolvla_submission_ready_d2b725b.zip",
+  "expected_zip_sha256": "f3a3ba02af651783b8a221c10c6c2b8b0a4f7f1683135397e30c1307eeab6490",
+  "runtime_commit": "d2b725b53482e216575308bf0e7e86f05e0aae90",
+  "baseline_replan": null
+}
